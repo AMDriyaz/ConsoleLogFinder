@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid()) @db.VarChar(255)
+  name          String?   @db.VarChar(255)
+  email         String?   @unique(map: "email") @db.VarChar(255)
+  emailVerified DateTime? @db.DateTime(0)
+  image         String?   @db.VarChar(255)
+  accounts      Account[]
+  scans         Scan[]
+  sessions      Session[]
+  monitoredSites MonitoredSite[]
+}
+
+model Account {
+  id                String  @id @default(cuid()) @db.VarChar(255)
+  userId            String  @db.VarChar(255)
+  type              String  @db.VarChar(255)
+  provider          String  @db.VarChar(255)
+  providerAccountId String  @db.VarChar(255)
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String? @db.VarChar(255)
+  scope             String? @db.VarChar(255)
+  id_token          String? @db.Text
+  session_state     String? @db.VarChar(255)
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([provider, providerAccountId], map: "provider_providerAccountId")
+  @@index([userId], map: "Account_userId_fkey")
+}
+
+model Session {
+  id           String   @id @default(cuid()) @db.VarChar(255)
+  sessionToken String   @unique(map: "sessionToken") @db.VarChar(255)
+  userId       String   @db.VarChar(255)
+  expires      DateTime @db.DateTime(0)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([userId], map: "Session_userId_fkey")
+}
+
+model VerificationToken {
+  identifier String   @db.VarChar(255)
+  token      String   @unique(map: "token") @db.VarChar(255)
+  expires    DateTime @db.DateTime(0)
+
+  @@unique([identifier, token], map: "identifier_token")
+}
+
+
+
+model PageResult {
+  id        String         @id @default(cuid()) @db.VarChar(255)
+  scanId    String         @db.VarChar(255)
+  url       String         @db.VarChar(500)
+  status    Int
+  scannedAt DateTime       @default(now()) @db.DateTime(0)
+  errors    ConsoleError[]
+  scan      Scan           @relation(fields: [scanId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([scanId], map: "PageResult_scanId_fkey")
+}
+
+model ConsoleError {
+  id           String     @id @default(cuid()) @db.VarChar(255)
+  pageResultId String     @db.VarChar(255)
+  type         String     @db.VarChar(255)
+  message      String     @db.Text
+  suggestion   String?    @db.Text
+  severity     String     @db.VarChar(255)
+  timestamp    DateTime   @default(now()) @db.DateTime(0)
+  pageResult   PageResult @relation(fields: [pageResultId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([pageResultId], map: "ConsoleError_pageResultId_fkey")
+}
+
+model MonitoredSite {
+  id          String    @id @default(cuid()) @db.VarChar(255)
+  userId      String    @db.VarChar(255)
+  url         String    @db.VarChar(500)
+  frequency   String    @default("MANUAL") @db.VarChar(50) // MANUAL, WEEKLY, MONTHLY
+  lastScanAt  DateTime? @db.DateTime(0)
+  nextScanAt  DateTime? @db.DateTime(0)
+  createdAt   DateTime  @default(now()) @db.DateTime(0)
+  updatedAt   DateTime  @updatedAt @db.DateTime(0)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scans       Scan[]
+
+  @@index([userId])
+}
+
+model Scan {
+  id              String         @id @default(cuid()) @db.VarChar(255)
+  userId          String?        @db.VarChar(255)
+  monitoredSiteId String?        @db.VarChar(255)
+  domain          String         @db.VarChar(255)
+  status          String         @db.VarChar(255)
+  createdAt       DateTime       @default(now()) @db.DateTime(0)
+  finishedAt      DateTime?      @db.DateTime(0)
+  pages           PageResult[]
+  user            User?          @relation(fields: [userId], references: [id], onUpdate: NoAction)
+  monitoredSite   MonitoredSite? @relation(fields: [monitoredSiteId], references: [id])
+
+  @@index([userId], map: "Scan_userId_fkey")
+  @@index([monitoredSiteId])
+}
